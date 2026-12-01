@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GWM: Glow With Me</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#120a1c;--pk:#e8408f;--gd:#f5d93a;--lv:#c9b6ee;--tx:#f6f0fb;--ra:.62}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:14px system-ui,-apple-system,sans-serif;overflow:hidden;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#09050e}
+#vid{position:fixed;width:2px;height:2px;opacity:.001;pointer-events:none}
+
+/* Thicker warm-white LED vanity border */
+#ring{
+  position:fixed;inset:10px;border-radius:18px;pointer-events:none;z-index:2;
+  border:14px solid rgba(255,248,236,calc(.42 + var(--ra) * .58));
+  box-shadow:
+    0 0 32px rgba(255,242,218,calc(var(--ra) * .95)),
+    0 0 78px rgba(255,232,196,calc(var(--ra) * .58)),
+    inset 0 0 42px rgba(255,242,218,calc(var(--ra) * .85)),
+    inset 0 0 115px rgba(255,230,192,calc(var(--ra) * .45));
+}
+#gloss{position:fixed;inset:0;pointer-events:none;z-index:1;background:linear-gradient(125deg,rgba(255,255,255,.08),transparent 35%,transparent 75%,rgba(255,255,255,.04))}
+
+button{font:inherit;color:inherit;border:0;cursor:pointer;transition:transform .12s ease,background .15s ease}
+button:active{transform:scale(.96)}
+
+/* Top Bar with Large Centered Champagne-Gold GWM Logo */
+#top{
+  position:fixed;top:calc(env(safe-area-inset-top,0px) + 36px);left:42px;right:42px;
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;z-index:3;pointer-events:none;
+}
+#top-left{grid-column:1;display:flex;gap:8px;align-items:center;pointer-events:auto}
+#logo{
+  grid-column:2;text-align:center;
+  font:400 clamp(46px,6vw,72px)/1 Georgia,'Times New Roman',serif;
+  letter-spacing:4px;
+  background:linear-gradient(180deg,#fff3c4 0%,#e5c17b 55%,#b88a3e 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 2px 10px rgba(0,0,0,.65));
+}
+#top-actions{grid-column:3;display:flex;gap:8px;justify-content:flex-end;pointer-events:auto;flex-wrap:wrap}
+
+.b{
+  min-height:36px;padding:0 14px;border-radius:18px;font-size:12px;font-weight:500;
+  background:rgba(28,22,36,.68);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.22);color:#f4eef8;
+}
+.b.on{background:#fff;color:#1b1128;border-color:#fff;font-weight:600}
+.b.mic-on{background:var(--pk);color:#fff;border-color:var(--pk);box-shadow:0 0 16px rgba(232,64,143,.7)}
+.b.agent-btn{
+  background:linear-gradient(135deg,rgba(232,64,143,.85),rgba(130,68,196,.85));
+  border-color:rgba(255,243,196,.45);color:#fff;font-weight:600;
+}
+
+/* GWM AGENT Collapsible Chat Box */
+#agentBox{
+  position:fixed;top:calc(env(safe-area-inset-top,0px) + 92px);left:42px;
+  width:min(360px,calc(100vw - 84px));max-height:54vh;
+  border-radius:20px;z-index:6;
+  background:rgba(18,12,28,.86);backdrop-filter:blur(20px);
+  border:1px solid rgba(255,243,196,.32);
+  box-shadow:0 18px 48px rgba(0,0,0,.65);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#agentHead{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:11px 14px;
+  background:linear-gradient(90deg,rgba(232,64,143,.28),rgba(229,193,123,.2));
+  border-bottom:1px solid rgba(255,255,255,.14);
+}
+#agentTitle{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;letter-spacing:.8px;color:#fff3c4}
+#agentDot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
+#agentClose{
+  width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.14);
+  color:#fff;font-size:15px;line-height:1;display:grid;place-items:center;
+}
+#agentMsgs{
+  flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;
+  user-select:text;max-height:260px;
+}
+.amsg{
+  padding:9px 12px;border-radius:14px;font-size:12.5px;line-height:1.42;max-width:92%;
+}
+.amsg.bot{
+  align-self:flex-start;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.14);color:#f7f2fc;
+}
+.amsg.usr{
+  align-self:flex-end;background:var(--pk);color:#fff;
+}
+.acard{
+  margin-top:6px;padding:7px 9px;border-radius:10px;background:rgba(18,10,28,.7);
+  border:1px solid rgba(245,217,58,.35);display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.acard-sw{width:22px;height:22px;border-radius:50%;border:2px solid #fff;flex:none}
+.acard-info{flex:1;font-size:11.5px;line-height:1.25}
+.acard-try{
+  padding:4px 10px;border-radius:12px;background:#f5d93a;color:#1b1128;font-size:11px;font-weight:700;
+}
+#agentQuick{
+  display:flex;gap:6px;padding:6px 12px;overflow-x:auto;scrollbar-width:none;
+  border-top:1px solid rgba(255,255,255,.08);
+}
+#agentQuick::-webkit-scrollbar{display:none}
+.qchip{
+  flex:none;padding:4px 10px;border-radius:12px;font-size:11px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:#efe8f5;
+}
+#agentForm{
+  display:flex;gap:6px;padding:9px 10px;border-top:1px solid rgba(255,255,255,.14);background:rgba(12,8,20,.65);
+}
+#agentInput{
+  flex:1;min-width:0;padding:7px 11px;border-radius:14px;border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:12.5px;outline:none;
+}
+#agentInput::placeholder{color:rgba(246,240,251,.55)}
+#agentMic{
+  width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.14);
+  display:grid;place-items:center;font-size:14px;flex:none;
+}
+#agentMic.mic-on{background:var(--pk)}
+#agentSend{
+  padding:0 12px;border-radius:14px;background:#f5d93a;color:#1b1128;font-weight:700;font-size:12px;flex:none;
+}
+
+/* Bottom Glass Dock */
+#panel{
+  position:fixed;left:38px;right:38px;bottom:calc(env(safe-area-inset-bottom,0px) + 34px);
+  padding:14px 18px;border-radius:20px;z-index:3;
+  background:rgba(20,16,28,.7);backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.16);
+  display:grid;gap:9px;
+}
+.row{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+
+.chip{
+  flex:none;min-height:32px;padding:0 14px;border-radius:16px;font-size:12px;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);color:#efe8f5;
+}
+.chip.on{background:#fff;color:#1c112a;border-color:#fff;font-weight:600}
+
+.sw{flex:none;width:82px;text-align:center;font-size:10.5px;line-height:1.25;background:none;color:#efe8f5}
+.sw i{
+  display:block;width:42px;height:42px;border-radius:50%;margin:0 auto 5px;
+  border:2px solid rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.45);
+}
+.sw.on i{border:3px solid var(--gd);transform:scale(1.08)}
+.sw b{display:block;color:#f5d93a;font-weight:600;margin-top:2px}
+
+.controls-row{justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:2px}
+#skin{font-size:12px;color:#d8cde6;margin-right:auto}
+.sliders{display:flex;gap:14px;align-items:center}
+label{font-size:11.5px;color:#e5dcf0;display:flex;align-items:center;gap:7px}
+input[type=range]{width:95px;height:4px;accent-color:#fff;cursor:pointer}
+#inten{accent-color:var(--pk)}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+
+#off,#msg,#qr{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:var(--bg);z-index:10}
+#off button{
+  width:154px;height:154px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ff7ab8,var(--pk));
+  font:700 18px system-ui;color:#fff;box-shadow:0 0 60px rgba(232,64,143,.55);
+}
+#off p{margin-top:18px;color:var(--lv);font-size:14px}
+#msg{background:rgba(18,10,28,.9);z-index:12;padding:30px}
+#qr{background:rgba(18,10,28,.92);z-index:13}
+#qr div{background:#fff;padding:16px;border-radius:16px;display:inline-block}
+#qr p{margin:14px 0;color:var(--lv)}
+[hidden]{display:none!important}
+
+#idle{position:fixed;inset:0;z-index:8;display:grid;place-items:center;text-align:center;background:rgba(18,10,28,.94)}
+#idle h1{font:400 54px Georgia,serif;color:#f3d58d;letter-spacing:2px}
+#idle p{color:var(--lv);margin-top:10px;animation:pl 2.4s ease-in-out infinite}
+@keyframes pl{50%{opacity:.35}}
+#hint{
+  position:fixed;top:calc(env(safe-area-inset-top,0px) + 108px);left:50%;transform:translateX(-50%);
+  z-index:4;padding:7px 16px;border-radius:18px;font-size:12px;font-weight:600;
+  background:rgba(245,217,58,.94);color:#2a1745;
+}
+#voiceBadge{
+  position:fixed;top:calc(env(safe-area-inset-top,0px) + 108px);right:42px;
+  z-index:4;padding:6px 14px;border-radius:16px;font-size:11.5px;
+  background:rgba(232,64,143,.92);color:#fff;
+}
+@media(max-width:768px){
+  #ring{inset:6px;border-width:9px;border-radius:14px}
+  #top{left:18px;right:18px;top:18px;grid-template-columns:auto 1fr auto}
+  #logo{font-size:38px;letter-spacing:2px}
+  #agentBox{left:18px;top:72px;width:calc(100vw - 36px)}
+  #panel{left:16px;right:16px;bottom:16px;padding:12px}
+}
+@media(prefers-reduced-motion:reduce){#idle p{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="ring"></div>
+<div id="gloss"></div>
+
+<div id="top">
+  <div id="top-left">
+    <button class="b agent-btn" id="bAgent">GWM AGENT</button>
+  </div>
+  <div id="logo">GWM</div>
+  <div id="top-actions">
+    <button class="b" id="bVoice">Start listening</button>
+    <button class="b" id="bFlip">Switch camera</button>
+    <button class="b" id="bCmp">Compare</button>
+    <button class="b" id="bPwr">Power off</button>
+  </div>
+</div>
+
+<!-- Collapsible GWM AGENT Chat Box -->
+<div id="agentBox" hidden>
+  <div id="agentHead">
+    <div id="agentTitle"><span id="agentDot"></span>GWM AGENT</div>
+    <button id="agentClose" title="Close GWM AGENT">&times;</button>
+  </div>
+  <div id="agentMsgs"></div>
+  <div id="agentQuick">
+    <button class="qchip" data-q="Find red lipstick">Red lipstick</button>
+    <button class="qchip" data-q="Search BLK Cosmetics">BLK Cosmetics</button>
+    <button class="qchip" data-q="Recommend a shade for me">Recommend shade</button>
+    <button class="qchip" data-q="Show products under 350">Under ₱350</button>
+  </div>
+  <form id="agentForm">
+    <input id="agentInput" type="text" placeholder="Search shades, brands, or prices..." autocomplete="off">
+    <button type="button" id="agentMic" title="Speak to GWM Agent">&#127908;</button>
+    <button type="submit" id="agentSend">Ask</button>
+  </form>
+</div>
+
+<div id="panel">
+  <div class="row" id="tabs"></div>
+  <div class="row" id="brands"></div>
+  <div class="row" id="sws"></div>
+  <div class="row controls-row">
+    <span id="skin">Skin tone: not scanned</span>
+    <div class="sliders">
+      <label>Intensity<input type="range" id="inten" min="10" max="100" value="60"></label>
+      <label>Light<input type="range" id="light" min="0" max="100" value="62"></label>
+    </div>
+    <div class="actions">
+      <button class="b" id="bCal">Calibrate</button>
+      <button class="b" id="bScan">Scan skin</button>
+      <button class="b" id="bPhoto">Photo</button>
+      <button class="b" id="bSave">Save look</button>
+      <button class="b" id="bGl">Gloss</button>
+      <button class="b" id="bReset">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div id="idle" hidden><div><h1>Step up and glow</h1><p>Stand in front of the mirror or tap the screen</p></div></div>
+<div id="hint" hidden>Too dark. Face the light for best color.</div>
+<div id="voiceBadge" hidden>Listening...</div>
+<div id="off"><div><button id="bStart">Tap to start</button><p>Try before you buy, without putting it on your skin.</p></div></div>
+<div id="msg" hidden><p id="mt"></p></div>
+<div id="qr" hidden><div><div id="qc"></div><p>Scan to open your look on your phone</p><button class="b" id="qx">Close</button></div></div>
+<video id="vid" playsinline autoplay muted></video>
+
+<script type="module">
+import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+
+const $ = s => document.querySelector(s), cv = $('#cv'), ctx = cv.getContext('2d'), vid = $('#vid');
+const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm",
+      MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+
+/* LOCAL CATALOG WITH PRICES (PHP) & TAGS FOR AI SEARCH */
+const BR = ['BLK Cosmetics', 'Happy Skin', 'Maybelline', 'Careline'];
+const mk = (cat, a) => a.map(([b, n, c, t, p, tags], idx) => ({ cat, idx, b: BR[b], n, c, t, p, tags }));
+const CAT = {
+  lips: mk('lips', [
+    [0, 'Rose Nude', '#c9777c', 'n', 399, 'everyday mlbb natural pink nude matte'],
+    [0, 'Classic Red', '#c4202f', 'c', 399, 'bold party evening crimson red'],
+    [1, 'Coral Pop', '#e8644f', 'w', 499, 'bright summer orange coral fresh'],
+    [1, 'Berry Wine', '#8e2848', 'c', 499, 'deep plum dark berry night'],
+    [2, 'Peach Nude', '#d98a6e', 'w', 349, 'soft warm nude daily'],
+    [2, 'Mauve', '#a85f78', 'c', 349, 'dusty rose purple cool'],
+    [3, 'Brick', '#a8443a', 'w', 245, 'terracotta brown red affordable'],
+    [3, 'Pink Petal', '#e07a9c', 'n', 245, 'sweet light pink budget']
+  ]),
+  blush: mk('blush', [
+    [0, 'Soft Peach', '#f2a083', 'w', 379, 'warm sunkissed natural cheek'],
+    [1, 'Rosy Pink', '#ec7fa0', 'c', 449, 'fresh flushed pink cheek'],
+    [2, 'Coral', '#ee7a62', 'w', 329, 'vibrant warm glow cheek'],
+    [3, 'Mauve Berry', '#b8647f', 'c', 225, 'plum berry affordable cheek'],
+    [1, 'Apricot', '#f0985f', 'w', 449, 'golden orange peach cheek'],
+    [0, 'Baby Pink', '#f4a6c0', 'n', 379, 'pastel soft pink cheek']
+  ]),
+  eyes: mk('eyes', [
+    [0, 'Champagne', '#d9b38c', 'w', 429, 'shimmer gold highlight lid'],
+    [1, 'Plum', '#7d4a8a', 'c', 549, 'purple evening glam lid'],
+    [2, 'Bronze', '#a8703a', 'w', 399, 'warm brown metallic lid'],
+    [3, 'Taupe', '#8c7366', 'n', 275, 'neutral everyday brown lid'],
+    [0, 'Rose Gold', '#c98a7f', 'n', 429, 'romantic pink shimmer lid'],
+    [1, 'Smoky Gray', '#6d6b78', 'c', 549, 'charcoal silver smokey eye']
+  ])
+};
+const ALL_PRODUCTS = [...CAT.lips, ...CAT.blush, ...CAT.eyes];
+
+const TABS = { lips: 'Lips', blush: 'Blush', eyes: 'Eyeshadow' };
+let sel = { lips: null, blush: null, eyes: null }, inten = .6, tab = 'lips', brand = 'All', skin = null;
+let on = false, fm = 'environment', stream, fl = null, flLoading = false, cmp = false, scan = null, cache = null, last = -1, vw = 0, vh = 0;
+
+const toast = (t, ms = 2200) => {
+  $('#mt').textContent = t;
+  $('#msg').hidden = false;
+  if (ms) setTimeout(() => $('#msg').hidden = true, ms);
+};
+
+/* UI Rendering */
+function ui() {
+  $('#tabs').innerHTML = Object.keys(TABS).map(k => `<button class="chip ${k == tab ? 'on' : ''}" data-t="${k}">${TABS[k]}</button>`).join('');
+  $('#brands').innerHTML = ['All', ...BR].map(b => `<button class="chip ${b == brand ? 'on' : ''}" data-b="${b}">${b}</button>`).join('');
+  let items = CAT[tab].map((s, i) => ({ ...s, i })).filter(s => brand == 'All' || s.b == brand);
+  if (skin) items.sort((a, b) => (b.t == skin.t) - (a.t == skin.t));
+  $('#sws').innerHTML = items.map(s =>
+    `<button class="sw ${sel[tab] === s.i ? 'on' : ''}" data-i="${s.i}">
+      <i style="background:${s.c}"></i>
+      ${skin && s.t == skin.t ? '&#9733; ' : ''}${s.n}<br>${s.b}<b>₱${s.p}</b>
+    </button>`
+  ).join('') || '<span>No shades for this brand</span>';
+}
+
+$('#tabs').onclick = e => { const t = e.target.dataset.t; if (t) { tab = t; ui(); } };
+$('#brands').onclick = e => { const b = e.target.dataset.b; if (b) { brand = b; ui(); } };
+$('#sws').onclick = e => { const i = e.target.closest('.sw')?.dataset.i; if (i != null) { sel[tab] = sel[tab] === +i ? null : +i; ui(); } };
+$('#inten').oninput = e => inten = e.target.value / 100;
+$('#light').oninput = e => document.documentElement.style.setProperty('--ra', e.target.value / 100);
+$('#bReset').onclick = () => { sel = { lips: null, blush: null, eyes: null }; ui(); };
+$('#bCmp').onclick = e => { cmp = !cmp; e.target.classList.toggle('on', cmp); };
+$('#bFlip').onclick = async () => { fm = fm == 'user' ? 'environment' : 'user'; if (on) await cam(); };
+$('#bPwr').onclick = () => power(false);
+$('#bStart').onclick = () => power(true);
+$('#qx').onclick = () => $('#qr').hidden = true;
+
+/* 1080p Camera Initialization with Fallbacks */
+async function cam() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const attempts = [
+    { video: { facingMode: { ideal: fm }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+    { video: { facingMode: fm, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+    { video: true, audio: false }
+  ];
+  let err;
+  for (const constraints of attempts) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+      break;
+    } catch (e) { err = e; }
+  }
+  if (!stream) throw err || new Error('No camera device found');
+  vid.srcObject = stream;
+  await new Promise(resolve => {
+    if (vid.readyState >= 1) return resolve();
+    vid.onloadedmetadata = () => resolve();
+  });
+  await vid.play();
+}
+
+/* MediaPipe Face Tracking */
+async function initFaceTracking() {
+  if (fl || flLoading) return;
+  flLoading = true;
+  try {
+    const fs = await FilesetResolver.forVisionTasks(WASM);
+    for (const d of ['GPU', 'CPU']) {
+      try {
+        fl = await FaceLandmarker.createFromOptions(fs, {
+          baseOptions: { modelAssetPath: MODEL, delegate: d },
+          runningMode: 'VIDEO',
+          numFaces: 1
+        });
+        flLoading = false;
+        return;
+      } catch (e) {}
+    }
+  } catch (e) { console.warn('FaceLandmarker unavailable:', e); }
+  flLoading = false;
+}
+
+async function power(v) {
+  if (!v) {
+    on = false; wl?.release(); idle = false; $('#idle').hidden = true;
+    stream?.getTracks().forEach(t => t.stop()); stream = null;
+    $('#off').hidden = false; return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    toast('Camera API blocked. Open this page over HTTPS (GitHub Pages, Netlify, or Vercel).', 5000);
+    return;
+  }
+  try {
+    toast('Starting 1080p camera...', 0);
+    await cam();
+    $('#msg').hidden = true;
+    $('#off').hidden = true;
+    on = true;
+    lastFace = performance.now();
+    lock();
+    loop();
+    initFaceTracking();
+  } catch (e) {
+    toast('Camera error: ' + (e.message || e.name) + '. Check browser camera permissions and HTTPS.', 5000);
+  }
+}
+
+/* GWM AGENT Chat Box + AI Product Search + Voice Activation */
+const AGENT_INTRO = "Hello! I'm GWM AGENT, your virtual beauty assistant for Glow With Me. I can search products by shade, brand, category, undertone, or price—and apply them straight onto your live mirror!";
+let agentWelcomed = false;
+
+function speak(text) {
+  if ('speechSynthesis' in window) {
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  }
+}
+
+function appendAgentMsg(role, html) {
+  const box = $('#agentMsgs');
+  const div = document.createElement('div');
+  div.className = 'amsg ' + role;
+  div.innerHTML = html;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function toggleAgent(forceOpen) {
+  const box = $('#agentBox');
+  const shouldOpen = forceOpen !== undefined ? forceOpen : box.hidden;
+  box.hidden = !shouldOpen;
+  $('#bAgent').classList.toggle('on', shouldOpen);
+  if (shouldOpen) {
+    if (!agentWelcomed) {
+      agentWelcomed = true;
+      appendAgentMsg('bot', AGENT_INTRO);
+    }
+    speak("Hi! I'm GWM Agent. I can search for products, shades, and prices for you.");
+    setTimeout(() => $('#agentInput').focus(), 100);
+  }
+}
+
+$('#bAgent').onclick = () => toggleAgent();
+$('#agentClose').onclick = () => toggleAgent(false);
+
+function applyProduct(cat, idx) {
+  tab = cat;
+  brand = 'All';
+  sel[cat] = idx;
+  ui();
+}
+
+function searchCatalog(query) {
+  const q = query.toLowerCase().trim();
+  if (q.includes('recommend')) {
+    const tone = skin ? skin.t : 'n';
+    const recs = ['lips', 'blush', 'eyes'].map(c => CAT[c].find(item => item.t === tone) || CAT[c][0]);
+    return {
+      text: skin
+        ? `Based on your ${skin.d.toLowerCase()} skin with a ${{ c: 'cool', w: 'warm', n: 'neutral' }[skin.t]} undertone, here are your top matches:`
+        : `Here are versatile neutral-friendly picks across Lips, Blush, and Eyes (tap Scan skin for a custom match):`,
+      items: recs
+    };
+  }
+
+  let maxPrice = null;
+  const priceMatch = q.match(/(?:under|below|less than|cheaper than|max|₱|php)\s*(\d+)/);
+  if (priceMatch) maxPrice = parseInt(priceMatch[1], 10);
+
+  const words = q.replace(/[^\w\s]/g, '').split(/\s+/).filter(w =>
+    w.length > 1 && !['search', 'find', 'show', 'me', 'for', 'a', 'an', 'the', 'what', 'is', 'price', 'of', 'under', 'below', 'products', 'product', 'makeup'].includes(w)
+  );
+
+  let results = ALL_PRODUCTS.filter(item => {
+    if (maxPrice !== null && item.p > maxPrice) return false;
+    if (words.length === 0) return maxPrice !== null;
+    const hay = `${item.n} ${item.b} ${TABS[item.cat]} ${item.tags} ${item.t === 'w' ? 'warm' : item.t === 'c' ? 'cool' : 'neutral'}`.toLowerCase();
+    return words.some(w => hay.includes(w));
+  });
+
+  if (results.length === 0) {
+    return {
+      text: `I couldn't find an exact match for "${query}". Try searching a brand (BLK, Happy Skin, Maybelline, Careline), shade (Rose Nude, Coral, Plum), or price (under 350).`,
+      items: []
+    };
+  }
+
+  return {
+    text: `I found ${results.length} product${results.length > 1 ? 's' : ''} matching "${query}":`,
+    items: results.slice(0, 5)
+  };
+}
+
+function runAgentQuery(raw, fromVoice = false) {
+  const q = raw.trim();
+  if (!q) return;
+  if ($('#agentBox').hidden) toggleAgent(true);
+  appendAgentMsg('usr', q);
+
+  const res = searchCatalog(q);
+  let cardsHtml = res.items.map(it => `
+    <div class="acard">
+      <span class="acard-sw" style="background:${it.c}"></span>
+      <div class="acard-info"><strong>${it.n}</strong> (${TABS[it.cat]})<br>${it.b} &bull; <b>₱${it.p}</b></div>
+      <button type="button" class="acard-try" data-cat="${it.cat}" data-idx="${it.idx}">Try on</button>
+    </div>
+  `).join('');
+
+  appendAgentMsg('bot', `${res.text}${cardsHtml}`);
+
+  if (res.items.length > 0) {
+    const top = res.items[0];
+    applyProduct(top.cat, top.idx);
+    if (fromVoice) speak(`${res.text} Applying ${top.n} by ${top.b} at ₱${top.p}.`);
+  } else if (fromVoice) {
+    speak(res.text);
+  }
+}
+
+$('#agentMsgs').onclick = e => {
+  const btn = e.target.closest('.acard-try');
+  if (btn) {
+    applyProduct(btn.dataset.cat, +btn.dataset.idx);
+    toast('Shade applied to mirror');
+  }
+};
+
+$('#agentForm').onsubmit = e => {
+  e.preventDefault();
+  const val = $('#agentInput').value;
+  $('#agentInput').value = '';
+  runAgentQuery(val, false);
+};
+
+document.querySelectorAll('.qchip').forEach(ch => {
+  ch.onclick = () => runAgentQuery(ch.dataset.q, false);
+});
+
+/* Voice Recognition (Web Speech API - Works on Samsung Z Flip 7 Chrome / DeX over HTTPS) */
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null, listening = false;
+
+function handleVoice(cmd) {
+  const c = cmd.toLowerCase().trim();
+  if (c.includes('open camera') || c.includes('start camera')) {
+    if (!on) power(true);
+    speak('Opening camera.');
+  } else if (c.includes('close camera') || c.includes('power off')) {
+    power(false);
+    speak('Turning mirror off.');
+  } else if (c.includes('open agent') || c.includes('gwm agent') || c.includes('open chat') || c.includes('hello agent')) {
+    toggleAgent(true);
+  } else if (c.includes('close agent') || c.includes('close chat')) {
+    toggleAgent(false);
+    speak('Closed GWM Agent.');
+  } else if (c.includes('switch camera') || c.includes('flip camera')) {
+    $('#bFlip').click();
+    speak('Switched camera.');
+  } else if (c.includes('scan')) {
+    $('#bScan').click();
+  } else if (c.includes('price') || c.includes('how much')) {
+    const cur = sel[tab] != null ? CAT[tab][sel[tab]] : null;
+    if (cur) {
+      const msg = `${cur.n} by ${cur.b} is ₱${cur.p}.`;
+      toast(msg, 3000);
+      speak(msg);
+    } else {
+      speak('Select a shade first or ask GWM Agent to search a product.');
+    }
+  } else if (c.includes('reset') || c.includes('clear')) {
+    $('#bReset').click();
+    speak('Cleared all makeup.');
+  } else if (c.includes('photo') || c.includes('capture')) {
+    $('#bPhoto').click();
+  } else if (c.includes('search') || c.includes('find') || c.includes('recommend') || c.includes('show') || c.includes('under')) {
+    runAgentQuery(cmd, true);
+  } else {
+    runAgentQuery(cmd, true);
+  }
+}
+
+function toggleListening() {
+  if (!SpeechRec) return toast('Voice recognition requires Chrome on Android/DeX over HTTPS.');
+  if (listening) {
+    listening = false;
+    recog?.stop();
+    $('#bVoice').classList.remove('mic-on');
+    $('#agentMic').classList.remove('mic-on');
+    $('#bVoice').textContent = 'Start listening';
+    $('#voiceBadge').hidden = true;
+    return;
+  }
+  recog = new SpeechRec();
+  recog.lang = 'en-US';
+  recog.continuous = false; /* Prevents duplicate transcripts on Android Chrome */
+  recog.interimResults = false;
+  recog.onresult = e => {
+    const transcript = e.results[e.results.length - 1][0].transcript;
+    handleVoice(transcript);
+  };
+  recog.onerror = e => {
+    if (e.error !== 'no-speech' && e.error !== 'aborted') {
+      toast('Mic error: ' + e.error);
+    }
+  };
+  recog.onend = () => {
+    if (listening) {
+      setTimeout(() => { if (listening) try { recog.start(); } catch (e) {} }, 250);
+    }
+  };
+  try {
+    recog.start();
+    listening = true;
+    $('#bVoice').classList.add('mic-on');
+    $('#agentMic').classList.add('mic-on');
+    $('#bVoice').textContent = 'Stop listening';
+    $('#voiceBadge').hidden = false;
+    toast('Voice active: say "Open agent", "Search red lipstick", or "Recommend a shade"', 3200);
+  } catch (e) {
+    toast('Could not start microphone: ' + e.message);
+  }
+}
+
+$('#bVoice').onclick = toggleListening;
+$('#agentMic').onclick = toggleListening;
+
+/* Makeup Rendering */
+const P = (lm, ids) => ids.map(i => [lm[i].x * vw, lm[i].y * vh]),
+      D = (lm, a, b) => Math.hypot((lm[a].x - lm[b].x) * vw, (lm[a].y - lm[b].y) * vh);
+const LO = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185],
+      LI = [78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
+const EY = [[33,246,161,160,159,158,157,173,133], [263,466,388,387,386,385,384,398,362]];
+const lc = document.createElement('canvas'), lx = lc.getContext('2d'); let gl = false, sm = null;
+$('#bGl').onclick = e => { gl = !gl; e.target.classList.toggle('on', gl); };
+
+function smoothLM(l) {
+  if (!l) { sm = null; return null; }
+  if (!sm || sm.length != l.length) sm = l.map(p => ({ x: p.x, y: p.y }));
+  else l.forEach((p, i) => { sm[i].x += (p.x - sm[i].x) * .55; sm[i].y += (p.y - sm[i].y) * .55; });
+  return sm;
+}
+const bbox = (p, d) => {
+  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), x = Math.min(...xs) - d, y = Math.min(...ys) - d;
+  return [x, y, Math.max(...xs) + d - x, Math.max(...ys) + d - y];
+};
+function layer(bb, fn, blur, ops) {
+  const [x, y, w, h] = bb.map(Math.round); if (w < 2 || h < 2) return;
+  lc.width = w; lc.height = h; lx.filter = blur ? `blur(${blur}px)` : 'none'; lx.translate(-x, -y);
+  fn(lx); ctx.save();
+  for (const [op, a] of ops) { ctx.globalCompositeOperation = op; ctx.globalAlpha = Math.min(1, Math.max(0, a)); ctx.drawImage(lc, x, y); }
+  ctx.restore();
+}
+const smooth = (c, p) => {
+  const n = p.length, m = i => [(p[i][0] + p[(i + 1) % n][0]) / 2, (p[i][1] + p[(i + 1) % n][1]) / 2];
+  c.moveTo(...m(n - 1));
+  for (let i = 0; i < n; i++) { const e = m(i); c.quadraticCurveTo(p[i][0], p[i][1], e[0], e[1]); }
+  c.closePath();
+};
+
+function paint(lm) {
+  const L = CAT.lips[sel.lips], B = CAT.blush[sel.blush], E = CAT.eyes[sel.eyes], fw = D(lm, 234, 454), k = inten;
+  if (L) {
+    const o = P(lm, LO), n = P(lm, LI), mw = D(lm, 61, 291), gx = (lm[14].x + lm[17].x) / 2 * vw, gy = (lm[14].y + lm[17].y) / 2 * vh;
+    layer(bbox(o, 16), c => { c.fillStyle = L.c; c.beginPath(); smooth(c, o); smooth(c, n); c.fill('evenodd'); }, 1.4, [['color', .5 + .45 * k], ['multiply', .15 + .3 * k]]);
+    layer([gx - mw * .3, gy - mw * .12, mw * .6, mw * .24], c => { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(gx, gy, mw * .17, mw * .035, 0, 0, 6.3); c.fill(); }, 2.5, [['screen', gl ? .5 : .1]]);
+  }
+  if (B) {
+    const r = fw * .16;
+    for (const [ci, ei] of [[205, 234], [425, 454]]) {
+      const x = lm[ci].x * vw, y = lm[ci].y * vh, a = Math.atan2((lm[ei].y - lm[ci].y) * vh, (lm[ei].x - lm[ci].x) * vw);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.translate(r * .25, 0); ctx.scale(1.4, .8);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, B.c); g.addColorStop(.5, B.c + '80'); g.addColorStop(1, B.c + '00'); ctx.fillStyle = g;
+      for (const [op, al] of [['multiply', .1 + .3 * k], ['color', .1 + .35 * k]]) { ctx.globalCompositeOperation = op; ctx.globalAlpha = al; ctx.fillRect(-r, -r, 2 * r, 2 * r); }
+      ctx.restore();
+    }
+  }
+  if (E) for (const e of EY) {
+    const up = P(lm, e.slice(0, 8)), ew = D(lm, e[0], e[8]), top = up.map((p, i) => [p[0], p[1] - ew * (.15 + .35 * Math.sin(Math.PI * i / 7))]).reverse(), poly = [...up, ...top], cy = up[4];
+    layer(bbox(poly, 14), c => { const g = c.createLinearGradient(0, cy[1], 0, cy[1] - ew * .5); g.addColorStop(0, E.c); g.addColorStop(.6, E.c + 'aa'); g.addColorStop(1, E.c + '00'); c.fillStyle = g; c.beginPath(); smooth(c, poly); c.fill(); }, 3, [['multiply', .25 + .45 * k], ['color', .2 + .3 * k]]);
+    layer([cy[0] - ew * .3, cy[1] - ew * .25, ew * .6, ew * .3], c => { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(cy[0], cy[1] - ew * .05, ew * .12, ew * .05, 0, 0, 6.3); c.fill(); }, 4, [['soft-light', .5 * k]]);
+  }
+}
+
+function loop() {
+  if (!on) return;
+  requestAnimationFrame(loop);
+  if (vid.readyState < 2 || !vid.videoWidth) return;
+  vw = vid.videoWidth; vh = vid.videoHeight;
+  if (cv.width != vw || cv.height != vh) { cv.width = vw; cv.height = vh; }
+  if (fl && vid.currentTime !== last) {
+    last = vid.currentTime;
+    try { cache = smoothLM(fl.detectForVideo(vid, performance.now()).faceLandmarks[0] || null); } catch (e) { cache = null; }
+  }
+  const lm = cache, now = performance.now();
+  idleTick(lm, now);
+  ctx.save(); ctx.translate(vw, 0); ctx.scale(-1, 1); ctx.drawImage(vid, 0, 0, vw, vh);
+  if (lm) {
+    if (scan) scanStep(lm);
+    ctx.save();
+    if (cmp) { ctx.beginPath(); ctx.rect(0, 0, vw / 2, vh); ctx.clip(); }
+    paint(lm); ctx.restore();
+  }
+  ctx.restore(); calibTick(now);
+}
+
+/* Idle, Wake Lock & Calibration */
+let wl = null, idle = false, lastFace = 0, lumi = 255, wb = [1, 1, 1], calib = null, fr = 0;
+const sc = document.createElement('canvas'); sc.width = sc.height = 16; const sx = sc.getContext('2d', { willReadFrequently: true });
+const lock = async () => { try { wl = await navigator.wakeLock?.request('screen'); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { if (on && document.visibilityState == 'visible') lock(); });
+const wake = () => { lastFace = performance.now(); if (idle) { idle = false; $('#idle').hidden = true; } };
+addEventListener('pointerdown', wake, true);
+
+function idleTick(lm, now) {
+  if (lm) wake();
+  else if (!idle && now - lastFace > 60000) { idle = true; $('#idle').hidden = false; }
+  if (++fr % 30 == 0) {
+    sx.drawImage(vid, 0, 0, 16, 16);
+    const d = sx.getImageData(0, 0, 16, 16).data; let t = 0;
+    for (let k = 0; k < d.length; k += 4) t += .2126 * d[k] + .7152 * d[k + 1] + .0722 * d[k + 2];
+    lumi = t / 256; $('#hint').hidden = lumi >= 70 || idle;
+  }
+}
+
+$('#bCal').onclick = () => { if (on) calib = performance.now(); };
+function calibTick(now) {
+  if (!calib) return;
+  ctx.save(); ctx.strokeStyle = '#f5d93a'; ctx.lineWidth = 5; ctx.strokeRect(vw * .4, vh * .4, vw * .2, vh * .2); ctx.restore();
+  $('#skin').textContent = 'Hold white paper in the box: ' + Math.max(1, Math.ceil((3000 - (now - calib)) / 1000));
+  if (now - calib < 3000) return;
+  calib = null; oc.width = vw; oc.height = vh; ox.drawImage(vid, 0, 0);
+  const d = ox.getImageData(vw * .4 | 0, vh * .4 | 0, vw * .2 | 0, vh * .2 | 0).data, n = d.length / 4; let r = 0, g = 0, b = 0;
+  for (let k = 0; k < d.length; k += 4) { r += d[k]; g += d[k + 1]; b += d[k + 2]; }
+  r /= n; g /= n; b /= n;
+  if ((r + g + b) / 3 < 110) { $('#skin').textContent = 'Card too dark. Add light and calibrate again'; return; }
+  wb = [235 / r, 235 / g, 235 / b]; $('#skin').textContent = 'Calibrated. Now scan your skin';
+}
+
+/* Skin Tone Scanner */
+const FN = [[0,'Porcelain','#f4dccb'],[1,'Fair Ivory','#efd0b9'],[2,'Light Beige','#e8c3a3'],[3,'Natural Beige','#dfb48f'],[0,'Warm Sand','#d3a37b'],[1,'Golden Tan','#c4905f'],[2,'Honey','#b57f52'],[3,'Caramel','#a26e47'],[0,'Chestnut','#8a5a3a'],[1,'Deep Mocha','#744b30'],[2,'Cocoa','#5f3c28'],[3,'Espresso','#4a2e1f']]
+  .map(([b, n, h]) => ({ b: BR[b], n, lb: lab([1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))) }));
+const match = l => FN.map(f => ({ ...f, e: Math.hypot(f.lb[0] - l[0], f.lb[1] - l[1], f.lb[2] - l[2]) })).sort((a, b) => a.e - b.e).slice(0, 2);
+const oc = document.createElement('canvas'), ox = oc.getContext('2d', { willReadFrequently: true });
+
+function rgbAt(lm) {
+  oc.width = vw; oc.height = vh; ox.drawImage(vid, 0, 0); let r = 0, g = 0, b = 0, n = 0;
+  for (const i of [205, 425, 151]) {
+    const x = Math.round(lm[i].x * vw), y = Math.round(lm[i].y * vh), s = 8, d = ox.getImageData(Math.max(0, x - s), Math.max(0, y - s), 2 * s, 2 * s).data;
+    for (let k = 0; k < d.length; k += 4) { r += d[k]; g += d[k + 1]; b += d[k + 2]; n++; }
+  }
+  return [Math.min(255, r / n * wb[0]), Math.min(255, g / n * wb[1]), Math.min(255, b / n * wb[2])];
+}
+function lab([r, g, b]) {
+  const f = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, R = f(r), G = f(g), B = f(b),
+        q = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116,
+        X = q((.4124 * R + .3576 * G + .1805 * B) / .95047), Y = q(.2126 * R + .7152 * G + .0722 * B), Z = q((.0193 * R + .1192 * G + .9505 * B) / 1.08883);
+  return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+}
+
+$('#bScan').onclick = () => {
+  if (!on) return;
+  if (!fl) return toast('Face tracker still loading, try again in 2 seconds.');
+  if (lumi < 70) return toast('Too dark. Face the light, then scan again.');
+  scan = { n: 0, s: [0, 0, 0] }; $('#skin').textContent = 'Scanning... hold still';
+};
+function scanStep(lm) {
+  const c = rgbAt(lm); scan.s = scan.s.map((v, i) => v + c[i]); if (++scan.n < 20) return;
+  const [L, a, b] = lab(scan.s.map(v => v / 20)), h = Math.atan2(b, a) * 180 / Math.PI,
+        d = L >= 75 ? 'Fair' : L >= 65 ? 'Light' : L >= 55 ? 'Medium' : L >= 45 ? 'Tan' : 'Deep', t = h < 50 ? 'c' : h > 58 ? 'w' : 'n';
+  const f = match([L, a, b]); skin = { d, t }; scan = null;
+  $('#skin').textContent = 'Skin: ' + d + ', ' + { c: 'cool', w: 'warm', n: 'neutral' }[t] + ' undertone. Match: ' + f.map(x => x.n + ' (' + x.b + ')').join(' or ');
+  ui();
+}
+
+/* Photo & QR Share */
+$('#bPhoto').onclick = () => {
+  if (!on) return;
+  cv.toBlob(async b => {
+    const f = new File([b], 'GWM-look.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: 'My GWM look' }); return; } catch (e) { if (e.name == 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'GWM-look.png'; a.click(); toast('Photo saved');
+  }, 'image/png');
+};
+const enc = () => '#l' + (sel.lips ?? 'x') + 'b' + (sel.blush ?? 'x') + 'e' + (sel.eyes ?? 'x') + 'i' + Math.round(inten * 100);
+$('#bSave').onclick = () => { $('#qc').innerHTML = ''; new QRCode($('#qc'), { text: location.href.split('#')[0] + enc(), width: 220, height: 220 }); $('#qr').hidden = false; };
+const m = location.hash.match(/^#l(\d+|x)b(\d+|x)e(\d+|x)i(\d+)$/);
+if (m) { const v = x => x == 'x' ? null : +x; sel = { lips: v(m[1]), blush: v(m[2]), eyes: v(m[3]) }; inten = m[4] / 100; $('#inten').value = m[4]; }
+ui();
+</script>
+</body>
+</html>
