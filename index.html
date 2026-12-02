@@ -391,4 +391,386 @@
 
     document.getElementById('btnClear').onclick = () => {
       applied = { lips: null, blush: null, eyeshadow: null };
-      
+      renderSwatches();
+    };
+
+    document.getElementById('opacitySlider').oninput = (e) => {
+      opacity = parseFloat(e.target.value);
+      document.getElementById('opacityVal').textContent = Math.round(opacity * 100) + '%';
+    };
+
+    // MediaPipe FaceMesh
+    const faceMesh = new FaceMesh({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+    });
+    faceMesh.setOptions({
+      maxNumFaces: 1,
+      refineLandmarks: true,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+    faceMesh.onResults(results => {
+      latestLandmarks = (results.multiFaceLandmarks && results.multiFaceLandmarks[0]) || null;
+      if (mode === 'photo') {
+        statusEl.textContent = latestLandmarks
+          ? 'Real Photo: Face Tracked'
+          : 'Real Photo: No face detected';
+        drawPhotoFrame();
+      }
+    });
+
+    const LIPS_OUTER = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185];
+    const LEFT_EYE_SHADOW = [226,247,30,29,27,28,56,190,243,133,173,157,158,159,160,161,246,33];
+    const RIGHT_EYE_SHADOW = [446,467,260,259,257,258,286,414,463,362,398,384,385,386,387,388,466,263];
+
+    function drawPoly(points, color, alpha, blur = 4) {
+      if (!color || points.length < 3) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.filter = `blur(${blur}px)`;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const x = p.x * canvas.width;
+        const y = p.y * canvas.height;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCheek(pt, color, alpha) {
+      if (!color || !pt) return;
+      const x = pt.x * canvas.width;
+      const y = pt.y * canvas.height;
+      const r = canvas.width * 0.065;
+      ctx.save();
+      const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, 'transparent');
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function applyLandmarkedMakeup(lm) {
+      if (!lm) return;
+      if (applied.eyeshadow) {
+        drawPoly(LEFT_EYE_SHADOW.map(i => lm[i]), applied.eyeshadow, opacity * 0.85, 6);
+        drawPoly(RIGHT_EYE_SHADOW.map(i => lm[i]), applied.eyeshadow, opacity * 0.85, 6);
+      }
+      if (applied.blush) {
+        drawCheek(lm[205], applied.blush, opacity);
+        drawCheek(lm[425], applied.blush, opacity);
+      }
+      if (applied.lips) {
+        drawPoly(LIPS_OUTER.map(i => lm[i]), applied.lips, opacity, 3);
+      }
+    }
+
+    // Fake Dummy Animated Face
+    function drawDummyFrame(t) {
+      canvas.width = 720;
+      canvas.height = 960;
+      ctx.fillStyle = '#18121e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const swayX = Math.sin(t * 0.0015) * 14;
+      const cx = 360 + swayX;
+      const cy = 440;
+
+      ctx.fillStyle = '#d9a484';
+      ctx.fillRect(cx - 55, cy + 160, 110, 140);
+
+      ctx.fillStyle = '#eab896';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 145, 195, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#231815';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 85, 162, 145, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      if (applied.eyeshadow) {
+        ctx.save();
+        ctx.globalAlpha = opacity * 0.85;
+        ctx.filter = 'blur(6px)';
+        ctx.fillStyle = applied.eyeshadow;
+        ctx.beginPath();
+        ctx.ellipse(cx - 58, cy - 32, 34, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 58, cy - 32, 34, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = '#2b1d19';
+      ctx.fillRect(cx - 92, cy - 62, 66, 9);
+      ctx.fillRect(cx + 26, cy - 62, 66, 9);
+
+      const blink = Math.abs(Math.sin(t * 0.002)) < 0.04 ? 2 : 13;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.ellipse(cx - 58, cy - 26, 26, blink, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 58, cy - 26, 26, blink, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (blink > 4) {
+        ctx.fillStyle = '#2c1e16';
+        ctx.beginPath();
+        ctx.arc(cx - 58, cy - 26, 10, 0, Math.PI * 2);
+        ctx.arc(cx + 58, cy - 26, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = '#c48d6c';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 20);
+      ctx.lineTo(cx - 10, cy + 35);
+      ctx.lineTo(cx + 8, cy + 40);
+      ctx.stroke();
+
+      if (applied.blush) {
+        drawCheek({ x: (cx - 82) / canvas.width, y: (cy + 36) / canvas.height }, applied.blush, opacity);
+        drawCheek({ x: (cx + 82) / canvas.width, y: (cy + 36) / canvas.height }, applied.blush, opacity);
+      }
+
+      ctx.fillStyle = '#c97b77';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 92, 46, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (applied.lips) {
+        ctx.save();
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = applied.lips;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 92, 46, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawPhotoFrame() {
+      if (!uploadedImg) return;
+      canvas.width = uploadedImg.naturalWidth;
+      canvas.height = uploadedImg.naturalHeight;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(uploadedImg, 0, 0);
+      applyLandmarkedMakeup(latestLandmarks);
+    }
+
+    async function loop(t) {
+      if (mode === 'dummy') {
+        drawDummyFrame(t);
+      } else if (mode === 'camera' && video.readyState >= 2) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        if (!isProcessingFrame) {
+          isProcessingFrame = true;
+          faceMesh.send({ image: video }).finally(() => { isProcessingFrame = false; });
+        }
+        ctx.save();
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+        ctx.restore();
+        if (latestLandmarks) {
+          const mirrored = latestLandmarks.map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
+          applyLandmarkedMakeup(mirrored);
+        }
+      } else if (mode === 'photo' && uploadedImg) {
+        drawPhotoFrame();
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    // Source Controls
+    function setActiveSource(id) {
+      ['btnCam', 'btnDummy'].forEach(b => document.getElementById(b).classList.remove('active'));
+      if (id) document.getElementById(id).classList.add('active');
+    }
+
+    function stopCamera() {
+      if (camStream) {
+        camStream.getTracks().forEach(tr => tr.stop());
+        camStream = null;
+      }
+    }
+
+    async function startCameraMode() {
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
+        });
+        video.srcObject = camStream;
+        await video.play();
+        mode = 'camera';
+        setActiveSource('btnCam');
+        statusEl.textContent = 'Live Camera Active (1080p/720p Smooth)';
+      } catch (err) {
+        mode = 'dummy';
+        setActiveSource('btnDummy');
+        statusEl.textContent = 'Camera blocked/unavailable — switched to Dummy Face';
+      }
+    }
+
+    document.getElementById('btnStart').onclick = () => {
+      startScreen.style.display = 'none';
+      startCameraMode();
+    };
+
+    document.getElementById('btnStartDummy').onclick = () => {
+      startScreen.style.display = 'none';
+      mode = 'dummy';
+      setActiveSource('btnDummy');
+      statusEl.textContent = 'Dummy Face Mode Active';
+    };
+
+    document.getElementById('btnCam').onclick = startCameraMode;
+
+    document.getElementById('btnDummy').onclick = () => {
+      stopCamera();
+      mode = 'dummy';
+      setActiveSource('btnDummy');
+      statusEl.textContent = 'Dummy Face Mode Active';
+    };
+
+    document.getElementById('photoUpload').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      stopCamera();
+      setActiveSource(null);
+      const img = new Image();
+      img.onload = async () => {
+        uploadedImg = img;
+        mode = 'photo';
+        latestLandmarks = null;
+        statusEl.textContent = 'Detecting face in photo...';
+        drawPhotoFrame();
+        await faceMesh.send({ image: img });
+      };
+      img.src = URL.createObjectURL(file);
+    };
+
+    // GWM Agent & Voice Commands
+    const agentBox = document.getElementById('agentBox');
+    const agentLog = document.getElementById('agentLog');
+
+    document.getElementById('btnAgent').onclick = () => {
+      agentBox.style.display = agentBox.style.display === 'flex' ? 'none' : 'flex';
+    };
+
+    function logAgent(sender, text) {
+      const div = document.createElement('div');
+      if (sender === 'bot') div.className = 'msg-bot';
+      div.innerHTML = `<strong>${sender === 'bot' ? 'GWM AGENT' : 'You'}:</strong> ${text}`;
+      agentLog.appendChild(div);
+      agentLog.scrollTop = agentLog.scrollHeight;
+    }
+
+    function handleCommand(raw) {
+      const cmd = raw.toLowerCase().trim();
+      if (!cmd) return;
+      logAgent('user', raw);
+
+      if (cmd.includes('clear') || cmd.includes('remove')) {
+        applied = { lips: null, blush: null, eyeshadow: null };
+        renderSwatches();
+        logAgent('bot', 'Cleared all makeup.');
+        return;
+      }
+      if (cmd.includes('red') && cmd.includes('lip')) {
+        applied.lips = '#b81d38'; activeCat = 'lips'; renderSwatches();
+        logAgent('bot', 'Applied Classic Red lipstick.');
+        return;
+      }
+      if (cmd.includes('pink') && cmd.includes('lip')) {
+        applied.lips = '#e8408f'; activeCat = 'lips'; renderSwatches();
+        logAgent('bot', 'Applied Rose Pink lipstick.');
+        return;
+      }
+      if (cmd.includes('berry') || cmd.includes('plum') || cmd.includes('dark')) {
+        applied.lips = '#7a1c36'; activeCat = 'lips'; renderSwatches();
+        logAgent('bot', 'Applied Deep Berry lipstick.');
+        return;
+      }
+      if (cmd.includes('blush') || cmd.includes('peach')) {
+        applied.blush = cmd.includes('peach') ? '#e87a64' : '#f26b8a';
+        activeCat = 'blush'; renderSwatches();
+        logAgent('bot', 'Applied blush.');
+        return;
+      }
+      if (cmd.includes('eyeshadow') || cmd.includes('purple') || cmd.includes('blue')) {
+        applied.eyeshadow = cmd.includes('blue') ? '#4a6fa5' : '#8e5ea2';
+        activeCat = 'eyeshadow'; renderSwatches();
+        logAgent('bot', 'Applied eyeshadow.');
+        return;
+      }
+      logAgent('bot', 'Try saying "red lipstick", "peach blush", "purple eyeshadow", or "clear".');
+    }
+
+    document.getElementById('agentSend').onclick = () => {
+      const inp = document.getElementById('agentText');
+      handleCommand(inp.value);
+      inp.value = '';
+    };
+    document.getElementById('agentText').onkeydown = (e) => {
+      if (e.key === 'Enter') document.getElementById('agentSend').click();
+    };
+
+    // Speech Recognition
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const btnVoice = document.getElementById('btnVoice');
+    if (SpeechRec) {
+      const rec = new SpeechRec();
+      rec.lang = 'en-US';
+      rec.continuous = false;
+      btnVoice.onclick = () => {
+        agentBox.style.display = 'flex';
+        btnVoice.classList.add('active');
+        btnVoice.textContent = 'Listening...';
+        rec.start();
+      };
+      rec.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        handleCommand(transcript);
+      };
+      rec.onend = () => {
+        btnVoice.classList.remove('active');
+        btnVoice.textContent = 'Start listening';
+      };
+    } else {
+      btnVoice.onclick = () => {
+        agentBox.style.display = 'flex';
+        logAgent('bot', 'Voice input is not supported in this browser—type your command below.');
+      };
+    }
+
+    // QR Code Modal
+    const qrModal = document.getElementById('qrModal');
+    document.getElementById('btnQR').onclick = () => {
+      const qrContainer = document.getElementById('qrcode');
+      qrContainer.innerHTML = '';
+      const liveUrl = window.location.href.startsWith('http')
+        ? window.location.href
+        : 'https://jamessiy878.github.io/index.html/';
+      new QRCode(qrContainer, {
+        text: liveUrl,
+        width: 180,
+        height: 180
+      });
+      document.getElementById('qrUrlText').textContent = liveUrl;
+      qrModal.style.display = 'flex';
+    };
+    document.getElementById('btnCloseQR').onclick = () => {
+      qrModal.style.display = 'none';
+    };
+  </script>
+</body>
+</html>
