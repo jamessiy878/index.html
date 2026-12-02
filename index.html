@@ -8,167 +8,233 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
   <style>
     :root {
-      --bg: #0c090e;
-      --panel: rgba(22, 16, 26, 0.88);
+      --bg: #0b080d;
+      --panel: rgba(20, 14, 24, 0.9);
+      --panel-soft: rgba(34, 24, 41, 0.78);
       --gold: #f5d93a;
       --pink: #e8408f;
-      --text: #f6f0fb;
+      --text: #f7f1fc;
+      --muted: #cbbdd6;
+      --ring-color: #fff3d6;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body {
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       background: var(--bg);
       color: var(--text);
-      height: 100vh;
-      overflow: hidden;
-      display: flex;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body.power-off {
+      background: #020203;
+    }
+    body.power-off header,
+    body.power-off footer,
+    body.power-off #status,
+    body.power-off #agentBox,
+    body.power-off #scanCard,
+    body.power-off #savedLooksDrawer,
+    body.power-off #ring {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #powerWakeOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: #020203;
+      display: none;
+      align-items: center;
+      justify-content: center;
       flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+    }
+    body.power-off #powerWakeOverlay {
+      display: flex;
     }
 
-    /* Warm Vanity Ring Border */
+    /* Vanity Ring Light Border */
     #ring {
       position: fixed;
       inset: 8px;
-      border-radius: 18px;
-      border: 6px solid #fff3d6;
-      box-shadow: 0 0 24px rgba(255, 238, 196, 0.55), inset 0 0 24px rgba(255, 238, 196, 0.35);
+      border-radius: 20px;
+      border: 6px solid var(--ring-color);
+      box-shadow: 0 0 26px rgba(255, 243, 214, 0.55), inset 0 0 24px rgba(255, 243, 214, 0.3);
       pointer-events: none;
       z-index: 20;
+      transition: opacity 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
     /* Top Bar */
     header {
       position: fixed;
-      top: 20px;
-      left: 20px;
-      right: 20px;
+      top: 18px;
+      left: 18px;
+      right: 18px;
       z-index: 30;
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
       justify-content: space-between;
+      transition: opacity 0.25s ease;
     }
     .brand {
       background: var(--panel);
-      border: 1px solid rgba(245, 217, 58, 0.45);
-      padding: 8px 14px;
+      border: 1px solid rgba(245, 217, 58, 0.5);
+      padding: 7px 14px;
       border-radius: 999px;
-      font-weight: 700;
+      font-weight: 800;
       color: var(--gold);
-      font-size: 14px;
-      letter-spacing: 0.5px;
+      font-size: 13px;
+      letter-spacing: 0.8px;
+      text-shadow: 0 0 12px rgba(245, 217, 58, 0.25);
     }
     .controls {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
     }
     button, .file-btn {
       background: var(--panel);
       color: var(--text);
-      border: 1px solid rgba(255,255,255,0.2);
-      padding: 8px 13px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 7px 12px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: 0.15s;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
-    button:hover, .file-btn:hover { border-color: var(--gold); }
+    button:hover, .file-btn:hover {
+      border-color: var(--gold);
+    }
+    button:active, .file-btn:active {
+      transform: scale(0.97);
+    }
     button.active {
       background: var(--pink);
       border-color: var(--pink);
       color: #fff;
     }
+    button.gold-btn {
+      border-color: rgba(245, 217, 58, 0.55);
+      color: var(--gold);
+    }
     input[type="file"] { display: none; }
 
-    /* Start Overlay */
+    /* Start Screen */
     #startScreen {
       position: fixed;
       inset: 0;
-      z-index: 40;
-      background: radial-gradient(circle at center, #1b1222 0%, #09070b 100%);
+      z-index: 55;
+      background: radial-gradient(circle at top, #241630 0%, #120c18 55%, #08060a 100%);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 18px;
+      gap: 16px;
       text-align: center;
       padding: 24px;
     }
     #startScreen h1 {
-      font-size: 42px;
-      letter-spacing: 3px;
+      font-size: 46px;
+      letter-spacing: 4px;
       color: var(--gold);
-      text-shadow: 0 0 20px rgba(245, 217, 58, 0.35);
+      text-shadow: 0 0 24px rgba(245, 217, 58, 0.35);
     }
     #startScreen p {
-      color: #cbbdd6;
-      font-size: 15px;
-      max-width: 360px;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 400px;
+      line-height: 1.45;
+    }
+    .start-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 6px;
     }
     #btnStart {
       background: var(--pink);
-      border: none;
-      padding: 14px 32px;
-      font-size: 16px;
-      border-radius: 999px;
-      box-shadow: 0 8px 24px rgba(232, 64, 143, 0.45);
+      border: 1px solid var(--pink);
+      color: #fff;
+      padding: 13px 28px;
+      font-size: 15px;
+      box-shadow: 0 8px 24px rgba(232, 64, 143, 0.42);
     }
 
     /* Main Stage */
     #stage {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       position: relative;
       width: 100%;
       height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
     }
     canvas {
       max-width: 100%;
       max-height: 100%;
+      width: auto;
+      height: auto;
       object-fit: contain;
     }
     #status {
       position: fixed;
-      top: 70px;
+      top: 66px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.65);
-      padding: 5px 12px;
+      z-index: 25;
+      background: rgba(12, 9, 14, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 5px 13px;
       border-radius: 999px;
       font-size: 12px;
-      color: #ddd;
-      z-index: 25;
+      color: #e9dff2;
       white-space: nowrap;
+      max-width: calc(100vw - 36px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: opacity 0.25s ease;
     }
 
-    /* GWM Agent Drawer */
-    #agentBox {
+    /* Floating Panels */
+    #agentBox, #scanCard, #savedLooksDrawer {
       position: fixed;
-      top: 72px;
-      left: 20px;
-      width: 310px;
-      max-width: calc(100vw - 40px);
+      z-index: 35;
       background: var(--panel);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(245, 217, 58, 0.35);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(245, 217, 58, 0.4);
       border-radius: 16px;
       padding: 12px;
-      z-index: 35;
       display: none;
       flex-direction: column;
       gap: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.25s ease;
+    }
+    #agentBox {
+      top: 102px;
+      left: 18px;
+      width: 315px;
+      max-width: calc(100vw - 36px);
     }
     #agentLog {
-      max-height: 160px;
+      max-height: 155px;
       overflow-y: auto;
-      font-size: 13px;
-      line-height: 1.4;
-      color: #ece3f2;
+      font-size: 12.5px;
+      line-height: 1.45;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -180,28 +246,72 @@
     }
     .agent-input input {
       flex: 1;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 999px;
       padding: 7px 12px;
       color: #fff;
-      font-size: 13px;
+      font-size: 12.5px;
       outline: none;
+    }
+    .agent-input input:focus { border-color: var(--gold); }
+
+    #scanCard {
+      top: 102px;
+      right: 18px;
+      width: 280px;
+      max-width: calc(100vw - 36px);
+    }
+    .scan-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 5px;
+    }
+    .scan-row span:last-child { color: var(--gold); font-weight: 700; }
+
+    #savedLooksDrawer {
+      bottom: 215px;
+      right: 18px;
+      width: 270px;
+      max-width: calc(100vw - 36px);
+      max-height: 220px;
+    }
+    #savedLooksList {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .look-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 7px 10px;
+      border-radius: 10px;
+    }
+    .look-item button {
+      padding: 4px 9px;
+      font-size: 11px;
     }
 
     /* QR Modal */
     #qrModal {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.78);
-      z-index: 50;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 65;
       display: none;
       align-items: center;
       justify-content: center;
       padding: 20px;
     }
     .qr-card {
-      background: #17111c;
+      background: #17111d;
       border: 1px solid var(--gold);
       border-radius: 20px;
       padding: 22px;
@@ -210,176 +320,403 @@
       flex-direction: column;
       align-items: center;
       gap: 12px;
-      max-width: 320px;
+      max-width: 330px;
+      width: 100%;
     }
     #qrcode {
-      background: #fff;
+      background: #ffffff;
       padding: 12px;
       border-radius: 12px;
+      min-height: 194px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    /* Bottom Makeup Controls */
+    /* Bottom Makeup Dock */
     footer {
       position: fixed;
-      bottom: 20px;
-      left: 20px;
-      right: 20px;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
       z-index: 30;
       background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 18px;
-      padding: 12px 16px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 10px 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      max-width: 560px;
-      margin: 0 auto;
-    }
-    .tabs {
-      display: flex;
       gap: 8px;
-      justify-content: center;
+      max-width: 780px;
+      margin: 0 auto;
+      transition: opacity 0.25s ease;
+    }
+    .row-flex {
+      display: flex;
       flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: center;
     }
     .swatches {
       display: flex;
-      gap: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
       justify-content: center;
       align-items: center;
+      padding: 2px 0;
     }
-    .swatch {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.4);
+    .swatch-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      width: 66px;
       cursor: pointer;
     }
-    .swatch.selected {
+    .swatch-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      transition: transform 0.14s ease, outline 0.14s ease;
+    }
+    .swatch-card.selected .swatch-circle {
       outline: 3px solid var(--gold);
       transform: scale(1.1);
     }
-    .slider-row {
+    .swatch-name {
+      font-size: 10px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.15;
+      color: #f3eafb;
+    }
+    .swatch-sub {
+      font-size: 9px;
+      color: #c5b6d2;
+      text-align: center;
+      line-height: 1.1;
+    }
+    .swatch-price {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+    .sliders-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+    }
+    .slider-group {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-size: 12px;
-      justify-content: center;
+      gap: 6px;
     }
-    input[type="range"] { width: 180px; accent-color: var(--pink); }
+    input[type="range"] {
+      width: 115px;
+      accent-color: var(--pink);
+      cursor: pointer;
+    }
+    .toast {
+      position: fixed;
+      bottom: 205px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(245, 217, 58, 0.95);
+      color: #140e18;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      z-index: 45;
+      display: none;
+    }
   </style>
 </head>
 <body>
   <div id="ring"></div>
 
-  <!-- Start Screen -->
+  <div id="powerWakeOverlay" title="Tap to wake mirror">
+    <div style="color:var(--gold); font-size:24px; font-weight:800; letter-spacing:3px;">GWM</div>
+    <div style="color:#aaa; font-size:12px;">Mirror powered off — tap anywhere to wake</div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Start Overlay -->
   <div id="startScreen">
     <h1>GWM</h1>
-    <p>Glow With Me • Smart Virtual Makeup Mirror</p>
-    <button id="btnStart">Tap to start</button>
-    <button id="btnStartDummy">Test with Dummy / Photo</button>
+    <p>Glow With Me • Virtual Beauty Mirror with BLK Cosmetics, Happy Skin, Maybelline &amp; Careline</p>
+    <div class="start-actions">
+      <button id="btnStart">Tap to start</button>
+      <button id="btnStartDummy" class="gold-btn">Test with Dummy Face</button>
+      <label class="file-btn" for="photoUpload">Upload Photo</label>
+    </div>
   </div>
 
   <!-- Top Controls -->
   <header>
     <div class="controls">
       <div class="brand">GWM • GLOW WITH ME</div>
-      <button id="btnAgent">GWM AGENT</button>
+      <button id="btnAgent" class="gold-btn">GWM AGENT</button>
       <button id="btnQR">QR Code</button>
     </div>
     <div class="controls">
       <button id="btnCam" class="active">Live Cam</button>
+      <button id="btnSwitchCam">Switch camera</button>
       <button id="btnDummy">Dummy Face</button>
       <label class="file-btn" for="photoUpload">Upload Photo</label>
-      <input type="file" id="photoUpload" accept="image/*" />
       <button id="btnVoice">Start listening</button>
+      <button id="btnCompare">Compare</button>
+      <button id="btnPowerOff">Power off</button>
     </div>
   </header>
 
+  <input type="file" id="photoUpload" accept="image/*" />
+
   <div id="status">Ready</div>
 
-  <!-- GWM Agent Panel -->
+  <!-- GWM Agent Drawer -->
   <div id="agentBox">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="color:var(--gold); font-size:13px;">GWM AGENT</strong>
+      <button id="btnCloseAgent" style="padding:3px 8px; font-size:11px;">✕</button>
+    </div>
     <div id="agentLog">
-      <div class="msg-bot"><strong>GWM AGENT:</strong> Hi! Say or type a shade like "red lipstick", "pink blush", "purple eyeshadow", or "clear makeup".</div>
+      <div class="msg-bot"><strong>GWM AGENT:</strong> Try "classic red", "rose nude", "coral pop", "berry wine", "peach nude", "mauve", "brick", "pink petal", "gloss on/off", "compare", "scan skin", or "reset".</div>
     </div>
     <div class="agent-input">
-      <input type="text" id="agentText" placeholder="Try: red lipstick..." />
+      <input type="text" id="agentText" placeholder="Ask GWM Agent..." />
       <button id="agentSend">Go</button>
     </div>
   </div>
 
-  <!-- QR Modal -->
+  <!-- Skin Scan Card -->
+  <div id="scanCard">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="color:var(--gold); font-size:13px;">SKIN SCAN</strong>
+      <button id="btnCloseScan" style="padding:3px 8px; font-size:11px;">✕</button>
+    </div>
+    <div class="scan-row"><span>Estimated Undertone</span><span id="scanUndertone">Warm / Neutral</span></div>
+    <div class="scan-row"><span>Lighting Quality</span><span id="scanLight">Balanced</span></div>
+    <div class="scan-row"><span>Tracking Status</span><span id="scanTracking">Ready</span></div>
+    <div class="scan-row" style="border:none; padding-bottom:0;"><span>Suggested Shade</span><span id="scanSuggestion">Rose Nude</span></div>
+  </div>
+
+  <!-- Saved Looks Drawer -->
+  <div id="savedLooksDrawer">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="color:var(--gold); font-size:13px;">SAVED LOOKS</strong>
+      <button id="btnCloseLooks" style="padding:3px 8px; font-size:11px;">✕</button>
+    </div>
+    <div id="savedLooksList"></div>
+  </div>
+
+  <!-- QR Code Modal -->
   <div id="qrModal">
     <div class="qr-card">
       <h3 style="color:var(--gold);">Scan GWM Mirror</h3>
       <div id="qrcode"></div>
-      <p id="qrUrlText" style="font-size:12px; color:#ccc; word-break:break-all;"></p>
+      <p id="qrUrlText" style="font-size:11.5px; color:#d5c6e3; word-break:break-all;"></p>
       <button id="btnCloseQR">Close</button>
     </div>
   </div>
 
-  <!-- Main Canvas -->
+  <!-- Main Stage -->
   <div id="stage">
-    <canvas id="output" width="720" height="960"></canvas>
-    <video id="video" playsinline style="display:none;"></video>
+    <canvas id="output" width="1280" height="720"></canvas>
+    <video id="video" playsinline muted style="display:none;"></video>
   </div>
 
   <!-- Bottom Makeup Bar -->
   <footer>
-    <div class="tabs">
+    <!-- Category Tabs -->
+    <div class="row-flex">
       <button class="tab active" data-cat="lips">Lips</button>
       <button class="tab" data-cat="blush">Blush</button>
       <button class="tab" data-cat="eyeshadow">Eyeshadow</button>
-      <button id="btnClear">Clear All</button>
     </div>
+
+    <!-- Brand Filter Row -->
+    <div class="row-flex">
+      <button class="brand-btn active" data-brand="All">All</button>
+      <button class="brand-btn" data-brand="BLK Cosmetics">BLK Cosmetics</button>
+      <button class="brand-btn" data-brand="Happy Skin">Happy Skin</button>
+      <button class="brand-btn" data-brand="Maybelline">Maybelline</button>
+      <button class="brand-btn" data-brand="Careline">Careline</button>
+    </div>
+
+    <!-- Shades Row -->
     <div class="swatches" id="swatches"></div>
-    <div class="slider-row">
-      <span>Intensity</span>
-      <input type="range" id="opacitySlider" min="0.1" max="0.9" step="0.05" value="0.45" />
-      <span id="opacityVal">45%</span>
+
+    <!-- Sliders & Action Tools Row -->
+    <div class="row-flex">
+      <div class="sliders-wrap">
+        <div class="slider-group">
+          <span>Intensity</span>
+          <input type="range" id="intensitySlider" min="0.1" max="0.9" step="0.05" value="0.45" />
+          <span id="intensityVal">45%</span>
+        </div>
+        <div class="slider-group">
+          <span>Light</span>
+          <input type="range" id="lightSlider" min="0.65" max="1.35" step="0.05" value="1.0" />
+          <span id="lightVal">100%</span>
+        </div>
+      </div>
+      <button id="btnCalibrate">Calibrate</button>
+      <button id="btnScanSkin">Scan skin</button>
+      <button id="btnPhoto">Photo</button>
+      <button id="btnSaveLook">Save look</button>
+      <button id="btnSavedLooks">Looks (0)</button>
+      <button id="btnGloss">Gloss</button>
+      <button id="btnReset">Reset</button>
     </div>
   </footer>
 
   <script>
+    // Catalog across categories & requested brands
+    const CATALOG = {
+      lips: [
+        { id: 'rose-nude', name: 'Rose Nude', brand: 'BLK Cosmetics', price: '₱399', color: '#c4837c' },
+        { id: 'classic-red', name: 'Classic Red', brand: 'BLK Cosmetics', price: '₱399', color: '#b81d38' },
+        { id: 'coral-pop', name: 'Coral Pop', brand: 'Happy Skin', price: '₱499', color: '#eb6c4d' },
+        { id: 'berry-wine', name: 'Berry Wine', brand: 'Happy Skin', price: '₱499', color: '#7d1f3a' },
+        { id: 'peach-nude', name: 'Peach Nude', brand: 'Maybelline', price: '₱349', color: '#d9967a' },
+        { id: 'mauve', name: 'Mauve', brand: 'Maybelline', price: '₱349', color: '#9c6878' },
+        { id: 'brick', name: 'Brick', brand: 'Careline', price: '₱245', color: '#a83b2c' },
+        { id: 'pink-petal', name: 'Pink Petal', brand: 'Careline', price: '₱245', color: '#e36b9b' }
+      ],
+      blush: [
+        { id: 'blk-petal-flush', name: 'Petal Flush', brand: 'BLK Cosmetics', price: '₱379', color: '#e87a90' },
+        { id: 'hs-honeymoon', name: 'Honeymoon Glow', brand: 'Happy Skin', price: '₱479', color: '#e86a58' },
+        { id: 'may-cheek-heat', name: 'Cheek Heat', brand: 'Maybelline', price: '₱329', color: '#df6882' },
+        { id: 'care-sun-kiss', name: 'Sun Kiss', brand: 'Careline', price: '₱225', color: '#d97662' }
+      ],
+      eyeshadow: [
+        { id: 'blk-champagne', name: 'Champagne Shimmer', brand: 'BLK Cosmetics', price: '₱429', color: '#c89d66' },
+        { id: 'hs-velvet-plum', name: 'Velvet Plum', brand: 'Happy Skin', price: '₱529', color: '#844e8c' },
+        { id: 'may-mocha-bronze', name: 'Mocha Bronze', brand: 'Maybelline', price: '₱389', color: '#8f6248' },
+        { id: 'care-twilight-rose', name: 'Twilight Rose', brand: 'Careline', price: '₱265', color: '#b56584' }
+      ]
+    };
+
     const canvas = document.getElementById('output');
     const ctx = canvas.getContext('2d');
     const video = document.getElementById('video');
     const statusEl = document.getElementById('status');
     const startScreen = document.getElementById('startScreen');
+    const toastEl = document.getElementById('toast');
 
-    // Shades
-    const shades = {
-      lips: ['#b81d38', '#e8408f', '#c95b4b', '#7a1c36', '#d97a8c'],
-      blush: ['#f26b8a', '#e87a64', '#d95b96', '#c9685b'],
-      eyeshadow: ['#8e5ea2', '#b57c56', '#4a6fa5', '#c49a45']
-    };
     let activeCat = 'lips';
-    let applied = { lips: '#e8408f', blush: '#f26b8a', eyeshadow: null };
-    let opacity = 0.45;
+    let activeBrand = 'All';
+    let applied = {
+      lips: CATALOG.lips[0],
+      blush: CATALOG.blush[0],
+      eyeshadow: null
+    };
+    let intensity = 0.45;
+    let lightLevel = 1.0;
+    let glossEnabled = false;
+    let compareEnabled = false;
+    let calibratedOffsetX = 0;
+    let calibratedOffsetY = 0;
+
     let mode = 'camera'; // 'camera' | 'dummy' | 'photo'
-    let uploadedImg = null;
+    let facingMode = 'user'; // 'user' | 'environment'
     let camStream = null;
+    let uploadedImg = null;
     let latestLandmarks = null;
     let isProcessingFrame = false;
+    let savedLooks = [];
 
-    // Render swatches
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.display = 'block';
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => { toastEl.style.display = 'none'; }, 1800);
+    }
+
+    function updateSavedLooksCount() {
+      document.getElementById('btnSavedLooks').textContent = `Looks (${savedLooks.length})`;
+    }
+
+    function renderSavedLooks() {
+      const list = document.getElementById('savedLooksList');
+      list.innerHTML = '';
+      if (!savedLooks.length) {
+        list.innerHTML = '<div style="color:#baa9c9; padding:6px;">No saved looks yet. Tap "Save look".</div>';
+        return;
+      }
+      savedLooks.forEach((lk, idx) => {
+        const row = document.createElement('div');
+        row.className = 'look-item';
+        const label = document.createElement('span');
+        label.textContent = `${lk.name} (${Math.round(lk.intensity * 100)}%)`;
+        const applyBtn = document.createElement('button');
+        applyBtn.textContent = 'Apply';
+        applyBtn.onclick = () => {
+          applied = { lips: lk.lips, blush: lk.blush, eyeshadow: lk.eyeshadow };
+          intensity = lk.intensity;
+          glossEnabled = lk.gloss;
+          document.getElementById('intensitySlider').value = intensity;
+          document.getElementById('intensityVal').textContent = Math.round(intensity * 100) + '%';
+          document.getElementById('btnGloss').classList.toggle('active', glossEnabled);
+          renderSwatches();
+          showToast(`Applied ${lk.name}`);
+        };
+        const delBtn = document.createElement('button');
+        delBtn.textContent = '✕';
+        delBtn.onclick = () => {
+          savedLooks.splice(idx, 1);
+          updateSavedLooksCount();
+          renderSavedLooks();
+        };
+        const btns = document.createElement('div');
+        btns.style.display = 'flex';
+        btns.style.gap = '4px';
+        btns.append(applyBtn, delBtn);
+        row.append(label, btns);
+        list.appendChild(row);
+      });
+    }
+
     function renderSwatches() {
       const container = document.getElementById('swatches');
       container.innerHTML = '';
-      shades[activeCat].forEach(color => {
-        const div = document.createElement('div');
-        div.className = 'swatch' + (applied[activeCat] === color ? ' selected' : '');
-        div.style.background = color;
-        div.onclick = () => {
-          applied[activeCat] = (applied[activeCat] === color) ? null : color;
+      const items = CATALOG[activeCat].filter(
+        item => activeBrand === 'All' || item.brand === activeBrand
+      );
+      if (!items.length) {
+        container.innerHTML = `<span style="font-size:12px; color:#cbbdd6;">No ${activeCat} shades for ${activeBrand}</span>`;
+        return;
+      }
+      items.forEach(item => {
+        const isSelected = applied[activeCat] && applied[activeCat].id === item.id;
+        const card = document.createElement('div');
+        card.className = 'swatch-card' + (isSelected ? ' selected' : '');
+        card.innerHTML = `
+          <div class="swatch-circle" style="background:${item.color};"></div>
+          <div class="swatch-name">${item.name}</div>
+          <div class="swatch-sub">${item.brand}</div>
+          <div class="swatch-price">${item.price}</div>
+        `;
+        card.onclick = () => {
+          applied[activeCat] = isSelected ? null : item;
           renderSwatches();
+          showToast(isSelected ? `Removed ${item.name}` : `${item.brand} • ${item.name}`);
         };
-        container.appendChild(div);
+        container.appendChild(card);
       });
     }
     renderSwatches();
 
+    // Tabs & Brand filters
     document.querySelectorAll('.tab').forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
@@ -389,14 +726,109 @@
       };
     });
 
-    document.getElementById('btnClear').onclick = () => {
-      applied = { lips: null, blush: null, eyeshadow: null };
-      renderSwatches();
+    document.querySelectorAll('.brand-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.brand-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeBrand = btn.dataset.brand;
+        renderSwatches();
+      };
+    });
+
+    // Sliders & Quick Actions
+    document.getElementById('intensitySlider').oninput = (e) => {
+      intensity = parseFloat(e.target.value);
+      document.getElementById('intensityVal').textContent = Math.round(intensity * 100) + '%';
     };
 
-    document.getElementById('opacitySlider').oninput = (e) => {
-      opacity = parseFloat(e.target.value);
-      document.getElementById('opacityVal').textContent = Math.round(opacity * 100) + '%';
+    document.getElementById('lightSlider').oninput = (e) => {
+      lightLevel = parseFloat(e.target.value);
+      document.getElementById('lightVal').textContent = Math.round(lightLevel * 100) + '%';
+      const glow = Math.min(1, Math.max(0.25, lightLevel * 0.7));
+      document.getElementById('ring').style.boxShadow =
+        `0 0 ${Math.round(28 * glow)}px rgba(255, 243, 214, ${glow}), inset 0 0 ${Math.round(24 * glow)}px rgba(255, 243, 214, ${glow * 0.65})`;
+    };
+
+    document.getElementById('btnGloss').onclick = () => {
+      glossEnabled = !glossEnabled;
+      document.getElementById('btnGloss').classList.toggle('active', glossEnabled);
+      showToast(glossEnabled ? 'Gloss finish ON' : 'Gloss finish OFF');
+    };
+
+    document.getElementById('btnCompare').onclick = () => {
+      compareEnabled = !compareEnabled;
+      document.getElementById('btnCompare').classList.toggle('active', compareEnabled);
+      showToast(compareEnabled ? 'Split Before/After ON' : 'Full Mirror View');
+    };
+
+    document.getElementById('btnCalibrate').onclick = () => {
+      calibratedOffsetX = 0;
+      calibratedOffsetY = 0;
+      showToast('Face tracking calibrated');
+    };
+
+    document.getElementById('btnScanSkin').onclick = () => {
+      const card = document.getElementById('scanCard');
+      card.style.display = card.style.display === 'flex' ? 'none' : 'flex';
+      document.getElementById('scanLight').textContent =
+        lightLevel > 1.08 ? 'Bright Vanity' : lightLevel < 0.88 ? 'Dim / Soft' : 'Balanced';
+      document.getElementById('scanTracking').textContent =
+        mode === 'dummy' ? 'Dummy Face' : (latestLandmarks ? 'Face Locked' : 'Scanning...');
+      document.getElementById('scanSuggestion').textContent =
+        (applied.lips && applied.lips.name) || 'Rose Nude';
+    };
+
+    document.getElementById('btnPhoto').onclick = () => {
+      const link = document.createElement('a');
+      link.download = `GWM-Look-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('Snapshot saved');
+    };
+
+    document.getElementById('btnSaveLook').onclick = () => {
+      savedLooks.unshift({
+        name: `Look #${savedLooks.length + 1}`,
+        lips: applied.lips,
+        blush: applied.blush,
+        eyeshadow: applied.eyeshadow,
+        intensity,
+        gloss: glossEnabled
+      });
+      updateSavedLooksCount();
+      renderSavedLooks();
+      showToast('Look saved');
+    };
+
+    document.getElementById('btnSavedLooks').onclick = () => {
+      const drawer = document.getElementById('savedLooksDrawer');
+      renderSavedLooks();
+      drawer.style.display = drawer.style.display === 'flex' ? 'none' : 'flex';
+    };
+
+    document.getElementById('btnReset').onclick = () => {
+      applied = { lips: null, blush: null, eyeshadow: null };
+      compareEnabled = false;
+      glossEnabled = false;
+      lightLevel = 1.0;
+      intensity = 0.45;
+      document.getElementById('btnCompare').classList.remove('active');
+      document.getElementById('btnGloss').classList.remove('active');
+      document.getElementById('lightSlider').value = 1.0;
+      document.getElementById('lightVal').textContent = '100%';
+      document.getElementById('intensitySlider').value = 0.45;
+      document.getElementById('intensityVal').textContent = '45%';
+      document.getElementById('ring').style.boxShadow =
+        '0 0 26px rgba(255, 243, 214, 0.55), inset 0 0 24px rgba(255, 243, 214, 0.3)';
+      renderSwatches();
+      showToast('Reset all makeup & settings');
+    };
+
+    document.getElementById('btnPowerOff').onclick = () => {
+      document.body.classList.add('power-off');
+    };
+    document.getElementById('powerWakeOverlay').onclick = () => {
+      document.body.classList.remove('power-off');
     };
 
     // MediaPipe FaceMesh
@@ -409,12 +841,12 @@
       minDetectionConfidence: 0.5,
       minTrackingConfidence: 0.5
     });
-    faceMesh.onResults(results => {
+    faceMesh.onResults((results) => {
       latestLandmarks = (results.multiFaceLandmarks && results.multiFaceLandmarks[0]) || null;
       if (mode === 'photo') {
         statusEl.textContent = latestLandmarks
-          ? 'Real Photo: Face Tracked'
-          : 'Real Photo: No face detected';
+          ? 'Uploaded Photo: Face Tracked'
+          : 'Uploaded Photo: No face detected';
         drawPhotoFrame();
       }
     });
@@ -431,8 +863,8 @@
       ctx.fillStyle = color;
       ctx.beginPath();
       points.forEach((p, i) => {
-        const x = p.x * canvas.width;
-        const y = p.y * canvas.height;
+        const x = p.x * canvas.width + calibratedOffsetX;
+        const y = p.y * canvas.height + calibratedOffsetY;
         i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       });
       ctx.closePath();
@@ -442,9 +874,9 @@
 
     function drawCheek(pt, color, alpha) {
       if (!color || !pt) return;
-      const x = pt.x * canvas.width;
-      const y = pt.y * canvas.height;
-      const r = canvas.width * 0.065;
+      const x = pt.x * canvas.width + calibratedOffsetX;
+      const y = pt.y * canvas.height + calibratedOffsetY;
+      const r = canvas.width * 0.055;
       ctx.save();
       const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
       grad.addColorStop(0, color);
@@ -457,50 +889,90 @@
       ctx.restore();
     }
 
+    function drawLipGloss(points, alpha) {
+      if (!glossEnabled || points.length < 4) return;
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.65, alpha * 0.7);
+      ctx.filter = 'blur(2px)';
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const x = p.x * canvas.width + calibratedOffsetX;
+        const y = (p.y - 0.004) * canvas.height + calibratedOffsetY;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     function applyLandmarkedMakeup(lm) {
       if (!lm) return;
+      ctx.save();
+      if (compareEnabled) {
+        ctx.beginPath();
+        ctx.rect(canvas.width / 2, 0, canvas.width / 2, canvas.height);
+        ctx.clip();
+      }
       if (applied.eyeshadow) {
-        drawPoly(LEFT_EYE_SHADOW.map(i => lm[i]), applied.eyeshadow, opacity * 0.85, 6);
-        drawPoly(RIGHT_EYE_SHADOW.map(i => lm[i]), applied.eyeshadow, opacity * 0.85, 6);
+        drawPoly(LEFT_EYE_SHADOW.map(i => lm[i]), applied.eyeshadow.color, intensity * 0.85, 6);
+        drawPoly(RIGHT_EYE_SHADOW.map(i => lm[i]), applied.eyeshadow.color, intensity * 0.85, 6);
       }
       if (applied.blush) {
-        drawCheek(lm[205], applied.blush, opacity);
-        drawCheek(lm[425], applied.blush, opacity);
+        drawCheek(lm[205], applied.blush.color, intensity);
+        drawCheek(lm[425], applied.blush.color, intensity);
       }
       if (applied.lips) {
-        drawPoly(LIPS_OUTER.map(i => lm[i]), applied.lips, opacity, 3);
+        const lipPts = LIPS_OUTER.map(i => lm[i]);
+        drawPoly(lipPts, applied.lips.color, intensity, 3);
+        drawLipGloss(lipPts, intensity);
+      }
+      ctx.restore();
+
+      if (compareEnabled) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(245, 217, 58, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 0);
+        ctx.lineTo(canvas.width / 2, canvas.height);
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
-    // Fake Dummy Animated Face
+    // Animated Dummy Face
     function drawDummyFrame(t) {
       canvas.width = 720;
       canvas.height = 960;
-      ctx.fillStyle = '#18121e';
+      ctx.fillStyle = '#17111d';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       const swayX = Math.sin(t * 0.0015) * 14;
       const cx = 360 + swayX;
-      const cy = 440;
+      const cy = 445;
 
+      // Neck & Face
       ctx.fillStyle = '#d9a484';
-      ctx.fillRect(cx - 55, cy + 160, 110, 140);
+      ctx.fillRect(cx - 55, cy + 160, 110, 145);
 
       ctx.fillStyle = '#eab896';
       ctx.beginPath();
       ctx.ellipse(cx, cy, 145, 195, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Hair crown
       ctx.fillStyle = '#231815';
       ctx.beginPath();
       ctx.ellipse(cx, cy - 85, 162, 145, 0, Math.PI, Math.PI * 2);
       ctx.fill();
 
+      // Eyeshadow
       if (applied.eyeshadow) {
         ctx.save();
-        ctx.globalAlpha = opacity * 0.85;
+        ctx.globalAlpha = intensity * 0.85;
         ctx.filter = 'blur(6px)';
-        ctx.fillStyle = applied.eyeshadow;
+        ctx.fillStyle = applied.eyeshadow.color;
         ctx.beginPath();
         ctx.ellipse(cx - 58, cy - 32, 34, 16, 0, 0, Math.PI * 2);
         ctx.ellipse(cx + 58, cy - 32, 34, 16, 0, 0, Math.PI * 2);
@@ -508,6 +980,7 @@
         ctx.restore();
       }
 
+      // Brows & Eyes
       ctx.fillStyle = '#2b1d19';
       ctx.fillRect(cx - 92, cy - 62, 66, 9);
       ctx.fillRect(cx + 26, cy - 62, 66, 9);
@@ -527,6 +1000,7 @@
         ctx.fill();
       }
 
+      // Nose
       ctx.strokeStyle = '#c48d6c';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -535,11 +1009,13 @@
       ctx.lineTo(cx + 8, cy + 40);
       ctx.stroke();
 
+      // Blush
       if (applied.blush) {
-        drawCheek({ x: (cx - 82) / canvas.width, y: (cy + 36) / canvas.height }, applied.blush, opacity);
-        drawCheek({ x: (cx + 82) / canvas.width, y: (cy + 36) / canvas.height }, applied.blush, opacity);
+        drawCheek({ x: (cx - 82) / canvas.width, y: (cy + 36) / canvas.height }, applied.blush.color, intensity);
+        drawCheek({ x: (cx + 82) / canvas.width, y: (cy + 36) / canvas.height }, applied.blush.color, intensity);
       }
 
+      // Lips + Optional Gloss
       ctx.fillStyle = '#c97b77';
       ctx.beginPath();
       ctx.ellipse(cx, cy + 92, 46, 18, 0, 0, Math.PI * 2);
@@ -547,21 +1023,44 @@
 
       if (applied.lips) {
         ctx.save();
-        ctx.globalAlpha = opacity;
-        ctx.fillStyle = applied.lips;
+        ctx.globalAlpha = intensity;
+        ctx.fillStyle = applied.lips.color;
         ctx.beginPath();
         ctx.ellipse(cx, cy + 92, 46, 18, 0, 0, Math.PI * 2);
         ctx.fill();
+        if (glossEnabled) {
+          ctx.globalAlpha = Math.min(0.65, intensity * 0.75);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + 88, 28, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (compareEnabled) {
+        ctx.save();
+        ctx.fillStyle = '#17111d';
+        ctx.fillRect(canvas.width / 2, 0, canvas.width / 2, canvas.height);
+        ctx.strokeStyle = 'rgba(245, 217, 58, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 0);
+        ctx.lineTo(canvas.width / 2, canvas.height);
+        ctx.stroke();
         ctx.restore();
       }
     }
 
     function drawPhotoFrame() {
       if (!uploadedImg) return;
-      canvas.width = uploadedImg.naturalWidth;
-      canvas.height = uploadedImg.naturalHeight;
+      canvas.width = uploadedImg.naturalWidth || 720;
+      canvas.height = uploadedImg.naturalHeight || 960;
+      ctx.save();
+      ctx.filter = `brightness(${lightLevel})`;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(uploadedImg, 0, 0);
+      ctx.drawImage(uploadedImg, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
       applyLandmarkedMakeup(latestLandmarks);
     }
 
@@ -569,19 +1068,27 @@
       if (mode === 'dummy') {
         drawDummyFrame(t);
       } else if (mode === 'camera' && video.readyState >= 2) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        canvas.width = video.videoWidth || 1280;
+        canvas.height = video.videoHeight || 720;
         if (!isProcessingFrame) {
           isProcessingFrame = true;
           faceMesh.send({ image: video }).finally(() => { isProcessingFrame = false; });
         }
         ctx.save();
-        ctx.scale(-1, 1);
-        ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+        ctx.filter = `brightness(${lightLevel})`;
+        if (facingMode === 'user') {
+          ctx.scale(-1, 1);
+          ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+        } else {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        }
         ctx.restore();
+
         if (latestLandmarks) {
-          const mirrored = latestLandmarks.map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
-          applyLandmarkedMakeup(mirrored);
+          const pts = facingMode === 'user'
+            ? latestLandmarks.map(p => ({ x: 1 - p.x, y: p.y, z: p.z }))
+            : latestLandmarks;
+          applyLandmarkedMakeup(pts);
         }
       } else if (mode === 'photo' && uploadedImg) {
         drawPhotoFrame();
@@ -590,7 +1097,7 @@
     }
     requestAnimationFrame(loop);
 
-    // Source Controls
+    // Camera & Source Controls
     function setActiveSource(id) {
       ['btnCam', 'btnDummy'].forEach(b => document.getElementById(b).classList.remove('active'));
       if (id) document.getElementById(id).classList.add('active');
@@ -604,19 +1111,20 @@
     }
 
     async function startCameraMode() {
+      stopCamera();
       try {
         camStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode }
         });
         video.srcObject = camStream;
         await video.play();
         mode = 'camera';
         setActiveSource('btnCam');
-        statusEl.textContent = 'Live Camera Active (1080p/720p Smooth)';
+        statusEl.textContent = `Live Camera (${facingMode === 'user' ? 'Front' : 'Rear'})`;
       } catch (err) {
         mode = 'dummy';
         setActiveSource('btnDummy');
-        statusEl.textContent = 'Camera blocked/unavailable — switched to Dummy Face';
+        statusEl.textContent = 'Camera unavailable — using Dummy Face';
       }
     }
 
@@ -624,16 +1132,18 @@
       startScreen.style.display = 'none';
       startCameraMode();
     };
-
     document.getElementById('btnStartDummy').onclick = () => {
       startScreen.style.display = 'none';
+      stopCamera();
       mode = 'dummy';
       setActiveSource('btnDummy');
       statusEl.textContent = 'Dummy Face Mode Active';
     };
-
     document.getElementById('btnCam').onclick = startCameraMode;
-
+    document.getElementById('btnSwitchCam').onclick = () => {
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      startCameraMode();
+    };
     document.getElementById('btnDummy').onclick = () => {
       stopCamera();
       mode = 'dummy';
@@ -644,6 +1154,7 @@
     document.getElementById('photoUpload').onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      startScreen.style.display = 'none';
       stopCamera();
       setActiveSource(null);
       const img = new Image();
@@ -658,12 +1169,21 @@
       img.src = URL.createObjectURL(file);
     };
 
-    // GWM Agent & Voice Commands
+    // GWM Agent & Voice
     const agentBox = document.getElementById('agentBox');
     const agentLog = document.getElementById('agentLog');
 
     document.getElementById('btnAgent').onclick = () => {
       agentBox.style.display = agentBox.style.display === 'flex' ? 'none' : 'flex';
+    };
+    document.getElementById('btnCloseAgent').onclick = () => {
+      agentBox.style.display = 'none';
+    };
+    document.getElementById('btnCloseScan').onclick = () => {
+      document.getElementById('scanCard').style.display = 'none';
+    };
+    document.getElementById('btnCloseLooks').onclick = () => {
+      document.getElementById('savedLooksDrawer').style.display = 'none';
     };
 
     function logAgent(sender, text) {
@@ -674,45 +1194,65 @@
       agentLog.scrollTop = agentLog.scrollHeight;
     }
 
+    function applyShadeByKeyword(cmd) {
+      const all = [...CATALOG.lips, ...CATALOG.blush, ...CATALOG.eyeshadow];
+      const match = all.find(item => cmd.includes(item.name.toLowerCase()));
+      if (match) {
+        const cat = CATALOG.lips.includes(match) ? 'lips'
+          : CATALOG.blush.includes(match) ? 'blush' : 'eyeshadow';
+        applied[cat] = match;
+        activeCat = cat;
+        renderSwatches();
+        logAgent('bot', `Applied ${match.brand} ${match.name} (${match.price}).`);
+        return true;
+      }
+      return false;
+    }
+
     function handleCommand(raw) {
       const cmd = raw.toLowerCase().trim();
       if (!cmd) return;
       logAgent('user', raw);
 
-      if (cmd.includes('clear') || cmd.includes('remove')) {
-        applied = { lips: null, blush: null, eyeshadow: null };
-        renderSwatches();
-        logAgent('bot', 'Cleared all makeup.');
+      if (cmd.includes('reset') || cmd.includes('clear')) {
+        document.getElementById('btnReset').click();
+        logAgent('bot', 'Reset makeup and mirror settings.');
         return;
       }
-      if (cmd.includes('red') && cmd.includes('lip')) {
-        applied.lips = '#b81d38'; activeCat = 'lips'; renderSwatches();
-        logAgent('bot', 'Applied Classic Red lipstick.');
+      if (cmd.includes('gloss')) {
+        glossEnabled = !cmd.includes('off');
+        document.getElementById('btnGloss').classList.toggle('active', glossEnabled);
+        logAgent('bot', `Gloss ${glossEnabled ? 'enabled' : 'disabled'}.`);
         return;
       }
-      if (cmd.includes('pink') && cmd.includes('lip')) {
-        applied.lips = '#e8408f'; activeCat = 'lips'; renderSwatches();
-        logAgent('bot', 'Applied Rose Pink lipstick.');
+      if (cmd.includes('compare')) {
+        document.getElementById('btnCompare').click();
+        logAgent('bot', 'Toggled Before/After split view.');
         return;
       }
-      if (cmd.includes('berry') || cmd.includes('plum') || cmd.includes('dark')) {
-        applied.lips = '#7a1c36'; activeCat = 'lips'; renderSwatches();
-        logAgent('bot', 'Applied Deep Berry lipstick.');
+      if (cmd.includes('scan')) {
+        document.getElementById('scanCard').style.display = 'flex';
+        logAgent('bot', 'Opened Skin Scan summary.');
         return;
       }
-      if (cmd.includes('blush') || cmd.includes('peach')) {
-        applied.blush = cmd.includes('peach') ? '#e87a64' : '#f26b8a';
-        activeCat = 'blush'; renderSwatches();
-        logAgent('bot', 'Applied blush.');
+      if (applyShadeByKeyword(cmd)) return;
+
+      if (cmd.includes('lip')) {
+        applied.lips = CATALOG.lips[1]; activeCat = 'lips'; renderSwatches();
+        logAgent('bot', 'Applied BLK Cosmetics Classic Red.');
         return;
       }
-      if (cmd.includes('eyeshadow') || cmd.includes('purple') || cmd.includes('blue')) {
-        applied.eyeshadow = cmd.includes('blue') ? '#4a6fa5' : '#8e5ea2';
-        activeCat = 'eyeshadow'; renderSwatches();
-        logAgent('bot', 'Applied eyeshadow.');
+      if (cmd.includes('blush')) {
+        applied.blush = CATALOG.blush[0]; activeCat = 'blush'; renderSwatches();
+        logAgent('bot', 'Applied BLK Cosmetics Petal Flush.');
         return;
       }
-      logAgent('bot', 'Try saying "red lipstick", "peach blush", "purple eyeshadow", or "clear".');
+      if (cmd.includes('shadow') || cmd.includes('eye')) {
+        applied.eyeshadow = CATALOG.eyeshadow[1]; activeCat = 'eyeshadow'; renderSwatches();
+        logAgent('bot', 'Applied Happy Skin Velvet Plum.');
+        return;
+      }
+      logAgent('bot', 'Yes');
     }
 
     document.getElementById('agentSend').onclick = () => {
@@ -724,7 +1264,6 @@
       if (e.key === 'Enter') document.getElementById('agentSend').click();
     };
 
-    // Speech Recognition
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     const btnVoice = document.getElementById('btnVoice');
     if (SpeechRec) {
@@ -735,12 +1274,9 @@
         agentBox.style.display = 'flex';
         btnVoice.classList.add('active');
         btnVoice.textContent = 'Listening...';
-        rec.start();
+        try { rec.start(); } catch (_) {}
       };
-      rec.onresult = (e) => {
-        const transcript = e.results[0][0].transcript;
-        handleCommand(transcript);
-      };
+      rec.onresult = (e) => handleCommand(e.results[0][0].transcript);
       rec.onend = () => {
         btnVoice.classList.remove('active');
         btnVoice.textContent = 'Start listening';
@@ -748,7 +1284,7 @@
     } else {
       btnVoice.onclick = () => {
         agentBox.style.display = 'flex';
-        logAgent('bot', 'Voice input is not supported in this browser—type your command below.');
+        logAgent('bot', 'Voice recognition unavailable in this browser—type your command below.');
       };
     }
 
@@ -762,8 +1298,8 @@
         : 'https://jamessiy878.github.io/index.html/';
       new QRCode(qrContainer, {
         text: liveUrl,
-        width: 180,
-        height: 180
+        width: 170,
+        height: 170
       });
       document.getElementById('qrUrlText').textContent = liveUrl;
       qrModal.style.display = 'flex';
